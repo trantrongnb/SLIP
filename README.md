@@ -4,6 +4,10 @@ Face anti-spoofing experiments with CLIP and one-class training on live face fra
 
 Repository: https://github.com/trantrongnb/SLIP
 
+The `dev` branch adds a frozen DINOv3 masked predictor, patch-energy scoring and
+live-only calibration. See [DEV.md](DEV.md) for its setup, data and commands.
+The CLIP baseline commands below remain available for comparison.
+
 ## Setup
 
 Use Python 3.10 or newer. Install a compatible PyTorch/torchvision pair for your

@@ -1,0 +1,40 @@
+{
+  "seed": 42,
+  "calibration_group_fraction": 0.5,
+  "test_source": "unchanged base test.csv (original val/)",
+  "source_manifest_sha256": {
+    "train": "7f06645be2b683362486501c54baaa7670fb1727ba7712d6439f7788fd8348b8",
+    "validation": "82c56dac6777f9c1c77a79b459f58e32c2f2f905eb5c79906e8e6ee6335246fe",
+    "test": "32c4ba55b19995c57ebb4a1f5ea58a9eee88ece54b1f83197f670eda9b89c1fb"
+  },
+  "ignored_validation_spoof_frames": 1137,
+  "group_disjoint_verified": true,
+  "subject_disjoint_verified": false,
+  "note": "Filename-derived groups do not prove person-disjointness or absence of duplicates.",
+  "counts": {
+    "train": {
+      "frames": 5388,
+      "groups": 2078,
+      "live": 5388,
+      "spoof": 0
+    },
+    "validation_live": {
+      "frames": 638,
+      "groups": 260,
+      "live": 638,
+      "spoof": 0
+    },
+    "calibration_live": {
+      "frames": 722,
+      "groups": 260,
+      "live": 722,
+      "spoof": 0
+    },
+    "test": {
+      "frames": 2376,
+      "groups": 2376,
+      "live": 1093,
+      "spoof": 1283
+    }
+  }
+}
