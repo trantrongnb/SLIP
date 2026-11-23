@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import torch
 import torch.nn.functional as F
 import torch.nn as nn
@@ -7,6 +9,11 @@ from PIL import Image
 import numpy as np
 from einops import rearrange
     
+def normalize_features(features):
+    # FP16 cannot represent the default normalization epsilon (1e-12).
+    return F.normalize(features.float(), p=2, dim=1)
+
+
 class Decoder(nn.Module):
     def __init__(self):
         super(Decoder, self).__init__()
@@ -51,11 +58,17 @@ class EntangleModel(nn.Module):
         return z_ent
 
 class SLIP(nn.Module):
-    def __init__(self):
+    def __init__(self, device=None, download_root=None):
         super(SLIP, self).__init__()
 
-        self.clipModel, self.preprocess = clip.load("ViT-B/32", device="cuda", jit=False)
-        clip.model.convert_weights(self.clipModel)
+        device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        download_root = download_root or str(Path(__file__).resolve().parent / "pretrained" / "clip")
+        self.clipModel, self.preprocess = clip.load(
+            "ViT-B/32", device=device, jit=False, download_root=download_root
+        )
+        # Keep master parameters in FP32. Training may opt into BF16 autocast,
+        # but must never round the optimizer's parameters back to FP16.
+        self.clipModel.float()
 
         self.decoder = Decoder()
         self.entangle = EntangleModel()
@@ -66,17 +79,20 @@ class SLIP(nn.Module):
 
         return output_feature
 
-    def forward(self, I, T1, T2, T3, T4, update = "I"):
-        if update == "I":
-            self.clipModel.visual.requires_grad = True
-            self.clipModel.transformer.requires_grad = False
-            self.decoder.requires_grad = True
-            self.entangle.requires_grad = False
-        elif update == "T":
-            self.clipModel.visual.requires_grad = False
-            self.clipModel.transformer.requires_grad = True
-            self.decoder.requires_grad = False
-            self.entangle.requires_grad = True
+    def set_phase(self, phase):
+        if phase not in {"I", "T"}:
+            raise ValueError(f"Unknown training phase: {phase}")
+        # requires_grad on a Module is just an attribute; requires_grad_ changes
+        # its actual parameters, including the full text encoder in phase T.
+        self.clipModel.requires_grad_(phase == "T")
+        self.clipModel.visual.requires_grad_(phase == "I")
+        self.decoder.requires_grad_(phase == "I")
+        self.entangle.requires_grad_(phase == "T")
+        self.clipModel.logit_scale.requires_grad_(False)
+
+    def forward(self, I, T1, T2, T3, T4, update=None):
+        if update is not None:
+            self.set_phase(update)
 
         s = I.shape[0]
         image_features, z_hat = self.clipModel.encode_image(I)
@@ -88,11 +104,11 @@ class SLIP(nn.Module):
         text_features3 = 0.5 * (self.expandSize(self.clipModel.encode_text(T3)) + z_hat)
         text_features4 = 0.5 * (self.expandSize(self.clipModel.encode_text(T4)) + z_hat) # (8, 512, 7, 7)
 
-        image_features_normalized = F.normalize(image_features, p=2, dim=1).float()
-        text_features1_normalized = F.normalize(text_features1, p=2, dim=1).float()
-        text_features2_normalized = F.normalize(text_features2, p=2, dim=1).float()
-        text_features3_normalized = F.normalize(text_features3, p=2, dim=1).float()
-        text_features4_normalized = F.normalize(text_features4, p=2, dim=1).float()
+        image_features_normalized = normalize_features(image_features)
+        text_features1_normalized = normalize_features(text_features1)
+        text_features2_normalized = normalize_features(text_features2)
+        text_features3_normalized = normalize_features(text_features3)
+        text_features4_normalized = normalize_features(text_features4)
 
         text_features_ent = self.entangle(text_features1_normalized, text_features2_normalized)
         image_features_ent = self.entangle(image_features_normalized, text_features2_normalized)

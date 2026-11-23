@@ -1,260 +1,137 @@
-import torch
-import torch.nn.functional as F
-import torch.nn as nn
-import torch.utils.data as data
-from torch.utils.data import DataLoader
-import clip
-from PIL import Image
-import numpy as np
-from sklearn.metrics import roc_auc_score, roc_curve
-import sys
-from SLIP_models import SLIP
-from sklearn.metrics.pairwise import cosine_similarity
-import random
-import logging
-import time
+"""Select a checkpoint/threshold on validation, then evaluate the fixed test set."""
+
+import argparse
+import csv
+import hashlib
+import json
 from pathlib import Path
-from datetime import datetime
-from pytz import timezone
 
-logging.Formatter.converter = lambda *args: datetime.now(tz=timezone('Asia/Taipei')).timetuple()
+import torch
 
-log_dir = Path(__file__).resolve().parent / "logs"
-log_dir.mkdir(parents=True, exist_ok=True)
-file_handler = logging.FileHandler(filename=log_dir / "test.log")
-stdout_handler = logging.StreamHandler(stream=sys.stdout)
-handlers = [file_handler, stdout_handler]
-date = '%(asctime)s %(levelname)s: %(message)s'
-logging.basicConfig(level=logging.INFO, format=date, handlers=handlers)
-
-def Find_Optimal_Cutoff(TPR, FPR, threshold):
-    y = TPR + (1 - FPR)
-    Youden_index = np.argmax(y)
-    optimal_threshold = threshold[Youden_index]
-    point = [FPR[Youden_index], TPR[Youden_index]]
-    return optimal_threshold, point
-
-def normalize_array(arr):
-    min_val = np.min(arr)
-    max_val = np.max(arr)
-    scaled_arr = (arr - min_val) / (max_val - min_val)  # Scale to [0, 1]
-    normalized_arr = (scaled_arr * 255).astype(np.uint8)  # Scale to [0, 255] and convert to unsigned byte
-    return normalized_arr
-
-def NormalizeTorchData(data):
-    return (data - torch.min(data)) / (torch.max(data) - torch.min(data))
+from SLIP_models import SLIP
+from frame_manifest import (
+    DEFAULT_DATA_ROOT, DEFAULT_SPLIT_DIR, REPO_ROOT, assert_disjoint,
+    read_manifest, require_both_classes,
+)
+from slip_data import FrameDataset
+from slip_metrics import compute_metrics, select_threshold
+from slip_runtime import load_checkpoint, make_loader, score_frames, seed_everything
 
 
-class MyDataset_test(data.Dataset):
-    def __init__(self, images, labels, preprocess):
-        self.images = images
-        self.labels = labels
-        self.preprocess = preprocess
-
-    def __len__(self):
-        return self.labels.shape[0]
-
-    def __getitem__(self, idx):
-        return self.preprocess(self.images[idx]), self.labels[idx]
-
-bestACER = 100.0
-followingAUC = 100.0
-bestAPCER = 100.0
-bestBPCER = 100.0
-
-# Load the model
-device = "cuda" if torch.cuda.is_available() else "cpu"
-clipmodel, preprocess = clip.load("ViT-B/32", device=device, jit=False)
-clipmodel.eval()
-clip.model.convert_weights(clipmodel)
-
-model = SLIP().to(device)
-
-# protocol = int(sys.argv[1])
-# model_path = f"/SLIP/{protocol}/"
-model_path = "/shared/.../SLIP/"
-
-# dataset1 = 'casia'
-dataset1 = 'casia'
-
-live_path1 = '/shared/.../data/domain-generalization/' + dataset1 + '_images_live.npy'
-spoof_path1 = '/shared/.../data/domain-generalization/' + dataset1 + '_images_spoof.npy'
-
-test_live_data = np.load(live_path1)
-test_spoof_data = np.load(spoof_path1)
-# data3 = np.load(live_path3)
-# data_npy = np.concatenate((data1, data2, data3), axis=0)
-
-# test_live_data = np.load(f"/SLIP/test_images_live.npy")
-# test_spoof_data = np.load(f"/SLIP/test_images_spoof.npy")
-    
-test_data = np.vstack([test_live_data, test_spoof_data]) 
-
-test_images = [Image.fromarray(normalize_array(image).astype(np.uint8)) for image in test_data]
-
-labels0 = np.zeros(test_live_data.shape[0])
-labels1 = np.ones(test_spoof_data.shape[0])
-
-test_labels = np.hstack([labels0, labels1])
-
-test_labels_tensor = torch.tensor(test_labels).float()
-
-test_dataset = MyDataset_test(test_images, test_labels_tensor, preprocess)
-
-test_loader = DataLoader(test_dataset, batch_size=10, shuffle=False)
-test_set_live = ["Here's a genuine human face.", 
-                    "This is a live face.", 
-                    "This represents a real human face."]
-test_set_print = ["Here's a photo of a face on paper.", 
-                    "This paper features a sketched face.", 
-                    "This is a face depicted on paper.",
-                    "A face is illustrated on this paper.",
-                    "This paper displays a face."]
-test_set_replay = ["This screen displays a face.", 
-                    "A face appears on this screen.", 
-                    "Here's a face presented on a screen.", 
-                    "This screen features a facial image.", 
-                    "A face is visible on this monitor."]
-test_set_mask = ["Here's a face covered with a mask.", 
-                    "This is a masked face.", 
-                    "A face is concealed by a mask here.", 
-                    "This face is adorned with a mask.",
-                    "This depicts a face with a mask on."]
+def file_digest(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-import glob 
-paths = glob.glob(model_path + '/*.pth')
-count = 0
-
-# for i in range(len(paths)):
-#     # model.load_state_dict(torch.load(model_path + f'/model_count_{i+1:03d}.pth'))
-#     model.load_state_dict(torch.load(model_path + f'/model_count_{i+1:03d}.pth', weights_only=True))
-#     model.eval()
-#     map_scores = []
-#     new_labels = []
-
-#     with torch.no_grad():
-#         cnt = 0
-#         for images, labels in test_loader:
-#             images = images.to(device)
-#             s = images.shape[0]
-#             sentences_token1 = clip.tokenize(random.choice(test_set_live)).to(device)
-#             sentences_token1 = sentences_token1.repeat(s, 1)
-#             sentences_token2 = clip.tokenize(random.choice(test_set_print)).to(device)
-#             sentences_token2 = sentences_token2.repeat(s, 1)
-#             sentences_token3 = clip.tokenize(random.choice(test_set_replay)).to(device)
-#             sentences_token3 = sentences_token3.repeat(s, 1)
-#             sentences_token4 = clip.tokenize(random.choice(test_set_mask)).to(device)
-#             sentences_token4 = sentences_token4.repeat(s, 1)
-
-#             image_map, _, _, i_f, tf1, tf2, tf3, tf4, _, _ = model(images, sentences_token1, sentences_token2, sentences_token3, sentences_token4)
-
-#             scores_cues = torch.sum(image_map, dim=(2, 3)) / (image_map.shape[2] * image_map.shape[3])
-#             scores_cues = torch.squeeze(scores_cues, 1)
-
-#             for k in range(0, images.size(0)):
-#                 map_scores.append(scores_cues[k].cpu().numpy() / 255.0)
-#                 new_labels.append(labels[k].cpu().numpy())
+def report(name, metrics):
+    values = " ".join(f"{key}={metrics[key] * 100:.2f}%" for key in ["APCER", "BPCER", "ACER", "AUC"])
+    print(f"{name}: {values} threshold={metrics['threshold']:.8f}", flush=True)
 
 
-#     fpr, tpr, thresholds = roc_curve(new_labels, map_scores, pos_label=1)
-#     threshold_cs, optimal_point = Find_Optimal_Cutoff(TPR=tpr, FPR=fpr, threshold=thresholds)
+def write_json(path, value):
+    Path(path).write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
 
-#     TP = 0.0000001
-#     TN = 0.0000001
-#     FP = 0.0000001
-#     FN = 0.0000001
 
-#     for j in range(len(map_scores)):
-#         score = map_scores[j]
-#         if (score >= threshold_cs and new_labels[j] == 1):
-#             TP += 1
-#         elif (score < threshold_cs and new_labels[j] == 0):
-#             TN += 1
-#         elif (score >= threshold_cs and new_labels[j] == 0):
-#             FP += 1
-#         elif (score < threshold_cs and new_labels[j] == 1):
-#             FN += 1
+def evaluate(args):
+    train = read_manifest(args.train_manifest, args.data_root)
+    validation = read_manifest(args.validation_manifest, args.data_root)
+    test = read_manifest(args.test_manifest, args.data_root)
+    if any(frame.label != 0 for frame in train):
+        raise ValueError("Training manifest must contain only live frames")
+    require_both_classes(validation, "validation")
+    require_both_classes(test, "test")
+    assert_disjoint(train, validation, test)
+    selection_path = args.selection or args.output_dir / "selection.json"
+    candidates = []
+    if args.mode in {"select", "all"}:
+        if selection_path.exists():
+            raise FileExistsError(f"Selection already exists: {selection_path}; use a new output directory")
+        candidates = [args.checkpoint] if args.checkpoint else sorted(args.checkpoint_dir.glob("*.pth"))
+        if not candidates or any(not path.is_file() for path in candidates):
+            raise FileNotFoundError("No checkpoint files found")
+    else:
+        selection = json.loads(selection_path.read_text())
+        if selection["validation_manifest_sha256"] != file_digest(args.validation_manifest):
+            raise ValueError("Validation manifest differs from the saved selection")
+    test_result_path = args.output_dir / "test_metrics.json"
+    if args.mode in {"test", "all"} and test_result_path.exists():
+        raise FileExistsError(f"Test report already exists: {test_result_path}; use a new output directory")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    selection_path.parent.mkdir(parents=True, exist_ok=True)
+    seed_everything(args.seed)
+    model = SLIP(device=args.device, download_root=str(args.clip_cache)).to(args.device)
 
-#     APCER = FP / (TN + FP)
-#     NPCER = FN / (FN + TP)
+    def loader(manifest):
+        dataset = FrameDataset(manifest, args.data_root, model.preprocess)
+        return make_loader(dataset, args.batch_size, args.workers, args.device, args.seed)
 
-#     if np.round((APCER + NPCER) / 2, 4) < bestACER:
-#         bestACER = np.round((APCER + NPCER) / 2, 4)
-#         followingAUC = np.round(roc_auc_score(new_labels, map_scores), 4)
-#         bestAPCER = APCER
-#         bestBPCER = NPCER
-#     # print(f"Savestep  {i+1:03d} ACER: {np.round((APCER + NPCER) / 2, 4)} AUC: {np.round(roc_auc_score(new_labels, map_scores),4)}")
-#     logging.info(f"Savestep {i+1:03d} ACER: {np.round((APCER + NPCER) / 2, 4)} AUC: {np.round(roc_auc_score(new_labels, map_scores), 4)}")
+    if args.mode in {"select", "all"}:
+        validation_loader = loader(args.validation_manifest)
+        results = []
+        best = None
+        for checkpoint in candidates:
+            load_checkpoint(model, checkpoint, args.device)
+            labels, scores, _ = score_frames(model, validation_loader, args.device, args.seed)
+            metrics = compute_metrics(labels, scores, select_threshold(labels, scores))
+            report(f"Validation {checkpoint.name}", metrics)
+            item = {"checkpoint": str(checkpoint.resolve()), "metrics": metrics}
+            results.append(item)
+            if best is None or (metrics["ACER"], -metrics["AUC"]) < (best["metrics"]["ACER"], -best["metrics"]["AUC"]):
+                best = item
+        selection = {
+            "checkpoint": best["checkpoint"],
+            "checkpoint_sha256": file_digest(best["checkpoint"]),
+            "threshold": best["metrics"]["threshold"],
+            "validation_metrics": best["metrics"],
+            "validation_manifest_sha256": file_digest(args.validation_manifest),
+            "seed": args.seed,
+            "labels": {"live": 0, "spoof": 1},
+            "preprocessing": "RGB -> baseline per-image min-max -> CLIP preprocessing",
+        }
+        del validation_loader
+        write_json(args.output_dir / "validation_results.json", results)
+        write_json(selection_path, selection)
+        print(f"Frozen checkpoint and threshold: {selection_path}", flush=True)
 
-# print(f"ACER: {bestACER}")
+    if args.mode in {"test", "all"}:
+        if file_digest(selection["checkpoint"]) != selection["checkpoint_sha256"]:
+            raise ValueError("Selected checkpoint has changed")
+        load_checkpoint(model, selection["checkpoint"], args.device)
+        labels, scores, paths = score_frames(model, loader(args.test_manifest), args.device, selection["seed"])
+        metrics = compute_metrics(labels, scores, selection["threshold"])
+        report("Test (fixed checkpoint and threshold)", metrics)
+        write_json(test_result_path, {
+            "checkpoint": selection["checkpoint"], "checkpoint_sha256": selection["checkpoint_sha256"],
+            "test_manifest_sha256": file_digest(args.test_manifest), "metrics": metrics,
+        })
+        with (args.output_dir / "test_predictions.csv").open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["path", "label", "spoof_score", "prediction"])
+            writer.writerows((path, int(label), float(score), int(score >= selection["threshold"])) for path, label, score in zip(paths, labels, scores))
+        print(f"Test results written to {args.output_dir.resolve()}", flush=True)
 
-for i in range(len(paths)):
-    # Load the model state
-    model.load_state_dict(torch.load(model_path + f'/model_count_{i+1:03d}.pth', weights_only=True))
-    model.eval()
 
-    # Initialize lists to collect scores and labels, stored as GPU tensors
-    map_scores = torch.tensor([], device=device)
-    new_labels = torch.tensor([], device=device)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    parser.add_argument("--train-manifest", type=Path, default=DEFAULT_SPLIT_DIR / "train.csv")
+    parser.add_argument("--validation-manifest", type=Path, default=DEFAULT_SPLIT_DIR / "validation.csv")
+    parser.add_argument("--test-manifest", type=Path, default=DEFAULT_SPLIT_DIR / "test.csv")
+    parser.add_argument("--checkpoint-dir", type=Path, default=REPO_ROOT / "checkpoints" / "base")
+    parser.add_argument("--checkpoint", type=Path, help="Select/evaluate one checkpoint instead of a directory")
+    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "results" / "base")
+    parser.add_argument("--selection", type=Path, help="Saved selection.json path for separate select/test runs")
+    parser.add_argument("--mode", choices=["select", "test", "all"], default="all")
+    parser.add_argument("--clip-cache", type=Path, default=REPO_ROOT / "pretrained" / "clip", help="Directory containing pretrained CLIP ViT-B/32 weights")
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--batch-size", type=int, default=10)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--seed", type=int, default=42)
+    evaluate(parser.parse_args())
 
-    with torch.no_grad():
-        for images, labels in test_loader:
-            images, labels = images.to(device), labels.to(device)
-            s = images.shape[0]
-            
-            # Tokenization (perform once for each batch)
-            sentences_token1 = clip.tokenize(random.choice(test_set_live)).to(device).repeat(s, 1)
-            sentences_token2 = clip.tokenize(random.choice(test_set_print)).to(device).repeat(s, 1)
-            sentences_token3 = clip.tokenize(random.choice(test_set_replay)).to(device).repeat(s, 1)
-            sentences_token4 = clip.tokenize(random.choice(test_set_mask)).to(device).repeat(s, 1)
 
-            # Model prediction
-            image_map, _, _, i_f, tf1, tf2, tf3, tf4, _, _ = model(images, sentences_token1, sentences_token2, sentences_token3, sentences_token4)
-            
-            # Calculate scores and normalize, keeping scores on the GPU
-            scores_cues = torch.sum(image_map, dim=(2, 3)) / (image_map.shape[2] * image_map.shape[3])
-            scores_cues = torch.squeeze(scores_cues, 1) / 255.0  # Normalize
-
-            # Append batch scores and labels to GPU-based lists
-            map_scores = torch.cat((map_scores, scores_cues))
-            new_labels = torch.cat((new_labels, labels))
-
-    # Move scores and labels to CPU for final evaluation
-    map_scores_cpu = map_scores.cpu().numpy()
-    new_labels_cpu = new_labels.cpu().numpy()
-
-    # Calculate ROC and other performance metrics on CPU
-    fpr, tpr, thresholds = roc_curve(new_labels_cpu, map_scores_cpu, pos_label=1)
-    threshold_cs, optimal_point = Find_Optimal_Cutoff(TPR=tpr, FPR=fpr, threshold=thresholds)
-
-    # Initialize metrics for GPU-based counting
-    TP = torch.tensor(1e-7, device=device)
-    TN = torch.tensor(1e-7, device=device)
-    FP = torch.tensor(1e-7, device=device)
-    FN = torch.tensor(1e-7, device=device)
-
-    # Calculate TP, TN, FP, FN on GPU
-    TP = torch.sum((map_scores >= threshold_cs) & (new_labels == 1)).float()
-    TN = torch.sum((map_scores < threshold_cs) & (new_labels == 0)).float()
-    FP = torch.sum((map_scores >= threshold_cs) & (new_labels == 0)).float()
-    FN = torch.sum((map_scores < threshold_cs) & (new_labels == 1)).float()
-
-    # Compute APCER, NPCER, and ACER on GPU
-    APCER = FP / (TN + FP)
-    NPCER = FN / (FN + TP)
-    current_ACER = (APCER + NPCER) / 2
-
-    # Move final metrics to CPU if needed for further processing
-    current_ACER = current_ACER.cpu().item()
-    current_AUC = roc_auc_score(new_labels_cpu, map_scores_cpu)
-    
-    if current_ACER < bestACER:
-        bestACER = current_ACER
-        followingAUC = current_AUC
-        bestAPCER = APCER.cpu().item()
-        bestBPCER = NPCER.cpu().item()
-
-    logging.info(f"Savestep {i+1:03d} ACER: {current_ACER:.4f} AUC: {current_AUC:.4f}")
-
-print(f"Best ACER: {bestACER}")
+if __name__ == "__main__":
+    main()

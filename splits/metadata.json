@@ -1,0 +1,31 @@
+{
+  "seed": 42,
+  "validation_group_fraction": 0.2,
+  "labels": {
+    "live": 0,
+    "spoof": 1
+  },
+  "test_source": "val/ (fixed)",
+  "grouping": "filename-derived source groups",
+  "group_disjoint_verified": true,
+  "subject_disjoint_verified": false,
+  "note": "Without subject metadata, different filenames may still depict the same person or duplicate image.",
+  "unused_training_spoof_frames": 5389,
+  "counts": {
+    "train": {
+      "live": 5388,
+      "spoof": 0,
+      "groups": 2078
+    },
+    "validation": {
+      "live": 1360,
+      "spoof": 1137,
+      "groups": 1033
+    },
+    "test": {
+      "live": 1093,
+      "spoof": 1283,
+      "groups": 2376
+    }
+  }
+}

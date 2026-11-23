@@ -18,3 +18,14 @@ results/
 .env
 .env.*
 !.env.example
+.cache/
+
+.pytest_cache/
+
+pretrained/clip/.clip-*.part
+
+pretrained/dinov3/source/
+pretrained/dinov3/.source-*/
+pretrained/dinov3/.weights-*/
+pretrained/dinov3/assets.json
+pretrained/dinov3/source_archive.sha256
