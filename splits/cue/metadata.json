@@ -1,0 +1,24 @@
+{
+  "training_protocol": "supervised live + spoof; live-only calibration",
+  "counts": {
+    "live": 5388,
+    "print": 125,
+    "replay": 1449,
+    "attack_unspecified": 3815
+  },
+  "domain": "dataset_15_12_2022",
+  "auxiliary_source_sha256": {
+    "photo": "149b3ea417902c6fb99111ca85daf5de2df13bcf87ea0ebcc969d9721d5416a6",
+    "replay_clear": "0e72cebaebd0efc344aab29c1809cef380eaab69de44c38c8ca83a35b4dfec45",
+    "replay_notclear": "28acb1fc1fced411a2b1f11a380d66db9926ac896e9ef45d946c45806b978a5f"
+  },
+  "ambiguous_matches_kept_unspecified": [],
+  "source_manifests_sha256": {
+    "/home/iec/disk2/TrongTV/SLIP/SLIP/splits/train.csv": "7f06645be2b683362486501c54baaa7670fb1727ba7712d6439f7788fd8348b8",
+    "/home/iec/disk2/TrongTV/SLIP/SLIP/splits/validation.csv": "82c56dac6777f9c1c77a79b459f58e32c2f2f905eb5c79906e8e6ee6335246fe",
+    "/home/iec/disk2/TrongTV/SLIP/SLIP/splits/dev/validation_live.csv": "34a96f333f76bf440fcfd1a72977916921e08f85427eabd5c244fe75909445f9",
+    "/home/iec/disk2/TrongTV/SLIP/SLIP/splits/dev/calibration_live.csv": "a04a4276f1390b0c20ca0dbb8d8758219bb592104301fbcf6371658effc07026",
+    "/home/iec/disk2/TrongTV/SLIP/SLIP/splits/dev/test.csv": "32c4ba55b19995c57ebb4a1f5ea58a9eee88ece54b1f83197f670eda9b89c1fb"
+  },
+  "note": "Attack subtypes use auxiliary basename matches, not verified semantic annotations. Domain is a dataset identifier, not an inferred camera/person ID. Filename groups do not guarantee subject-disjoint data. Descriptions are metadata, not text-encoded embeddings."
+}

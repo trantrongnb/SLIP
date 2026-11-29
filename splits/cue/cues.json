@@ -1,0 +1,22 @@
+[
+  {
+    "id": "live",
+    "label": 0,
+    "description": "a real person on camera"
+  },
+  {
+    "id": "print",
+    "label": 1,
+    "description": "a paper print held up"
+  },
+  {
+    "id": "replay",
+    "label": 1,
+    "description": "a video replayed on a screen"
+  },
+  {
+    "id": "attack_unspecified",
+    "label": 1,
+    "description": "an attack with unspecified presentation medium"
+  }
+]

@@ -1,4 +1,4 @@
-"""Integrity checks and atomic artifacts shared by the dev JEPA commands."""
+"""Integrity checks and atomic artifacts shared by training and evaluation commands."""
 
 import hashlib
 import json

@@ -4,17 +4,21 @@ import csv
 from pathlib import Path
 
 from PIL import Image
+import torch
 from torchvision import transforms
 from torchvision.transforms import InterpolationMode
 
 from frame_manifest import read_manifest
-from jepa_utils import file_digest
+from experiment_utils import file_digest
 
 
 class DinoFrameDataset:
     """Boxes are normalized x0,y0,x1,y1 in original images; no detector is implied."""
-    def __init__(self, manifest, data_root, image_size=224, face_boxes=None):
+    def __init__(self, manifest, data_root, image_size=224, face_boxes=None, paired_views=False):
         self.root = Path(data_root).resolve()
+        self.paired_views = paired_views
+        # Photometric views preserve patch correspondence; no random geometry.
+        self.view_transform = transforms.ColorJitter(brightness=.1, contrast=.1, saturation=.05)
         self.frames = read_manifest(manifest, self.root)
         self.boxes = None
         if face_boxes is not None:
@@ -52,6 +56,9 @@ class DinoFrameDataset:
             image = image.crop((int(x0 * width), int(y0 * height),
                                 max(int(x0 * width) + 1, round(x1 * width)),
                                 max(int(y0 * height) + 1, round(y1 * height))))
+        if self.paired_views:
+            views = torch.stack([self.transform(self.view_transform(image)) for _ in range(2)])
+            return views, frame.label, frame.path
         return self.transform(image), frame.label, frame.path
 
 

@@ -1,11 +1,17 @@
 # SLIP
 
-Face anti-spoofing experiments with CLIP and one-class training on live face frames.
+Face anti-spoofing experiments with a CLIP baseline and DINOv3 JEPA variants.
 
 Repository: https://github.com/trantrongnb/SLIP
 
-The `dev` branch adds a frozen DINOv3 masked predictor, patch-energy scoring and
-live-only calibration. See [DEV.md](DEV.md) for its setup, data and commands.
+The `dev` implementation uses DINOv3 Tiny + residual adapter, an EMA teacher,
+live/attack cue-conditioned prediction, non-contrastive regularization and signed
+relative patch energy with top-k pooling. Training uses labeled live and spoof
+frames; calibration uses held-out live only. It supports incremental cue addition
+and replay/distillation for domain adaptation. See [CUE_JEPA.md](CUE_JEPA.md) for
+the exact method, data protocol and `cue_jepa_train.py` / `cue_jepa_eval.py` commands.
+The completed 50-epoch run scored APCER 22.53%, BPCER 0.46%, ACER 11.49%,
+and AUC 96.94% on the fixed test. See [the base comparison](reports/comparison_base_cue_jepa_2026-11-29.docx).
 The CLIP baseline commands below remain available for comparison.
 
 ## Setup
@@ -35,6 +41,24 @@ and checksum are tracked with the source.
 
 ## Running on this NVIDIA MPS server
 
+Direct CUDA also works on this machine. When the shared MPS controller is not
+responding, the following configuration was used for the completed cue-JEPA run:
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+mkdir -p /tmp/stage-no-mps
+export CUDA_MPS_PIPE_DIRECTORY=/tmp/stage-no-mps
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
+python cue_jepa_train.py --device cuda --epochs 50 --batch-size 8 --workers 0 \
+  --backbone-mode frozen --learning-rate 1e-4 \
+  --output-dir checkpoints/dev_cue_jepa
+```
+
+The isolated directory must have no MPS control socket. This uses CUDA directly
+without restarting the shared service; invoke Python directly instead of the MPS
+launcher in this mode. See [CUE_JEPA.md](CUE_JEPA.md) for the full dev protocol.
+
 The server already runs NVIDIA MPS with its control socket in `/tmp/nvidia-mps`.
 Launch GPU commands through the helper so the client uses that pipe directory
 and a GPU UUID. By default it selects the physical GPU at index 0. An existing
@@ -56,6 +80,17 @@ Set these before starting Python. `CUDA_VISIBLE_DEVICES` selects the GPU;
 `CUDA_MPS_PIPE_DIRECTORY` must match the running daemon. GPU UUIDs avoid MPS
 index-remapping ambiguity. See [NVIDIA's MPS environment variable documentation](https://docs.nvidia.com/deploy/mps/latest/appendix-environment-variables.html).
 The helper uses the existing daemon and does not change its resource limits.
+It first queries the control daemon with a 10-second timeout. A stale control
+socket no longer leads directly into an indefinitely waiting Python CUDA check.
+If the controller does not reply, the helper exits before starting training and
+prints a diagnostic. `MPS_STARTUP_TIMEOUT=30` can extend this check when needed;
+controller responsiveness alone does not guarantee GPU allocation will succeed.
+
+On this machine the daemon belongs to the root-owned `nvidia-mps.service`.
+If both the control query and a minimal CUDA allocation stall, the server
+administrator must inspect its logs and restore the service after checking for
+other clients. The launcher never restarts it automatically. Keep the trailing
+`\` as the last character on each continued shell line (no spaces after it).
 
 ## Frames and splits
 
@@ -100,8 +135,9 @@ Labels: **live = 0, spoof = 1**. The seed-42 manifests contain:
 | Validation | 1,360 | 1,137 |
 | Test | 1,093 | 1,283 |
 
-The remaining 5,389 source-training spoof frames are not used for one-class
-training. Original images are left untouched.
+The remaining 5,389 source-training spoof frames are not used by the one-class
+CLIP baseline. Cue-JEPA includes them via `splits/cue/train.csv`. Original
+images are left untouched.
 
 Frames named `real_zalo<ID>_<frame>` or `spoof_zalo<ID>_<frame>` stay in the same
 source group. For legacy `*_train<frame>` names, the source ID is also grouped.
