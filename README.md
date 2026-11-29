@@ -13,6 +13,8 @@ the exact method, data protocol and `cue_jepa_train.py` / `cue_jepa_eval.py` com
 The completed 50-epoch run scored APCER 22.53%, BPCER 0.46%, ACER 11.49%,
 and AUC 96.94% on the fixed test. See [the base comparison](reports/comparison_base_cue_jepa_2026-11-29.docx).
 The CLIP baseline commands below remain available for comparison.
+See [the ablation study plan](ABLATION_STUDY.md) for controlled experiments,
+ready-to-run commands and extensions that still require implementation.
 
 ## Setup
 
