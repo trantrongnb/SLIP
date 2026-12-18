@@ -1,4 +1,4 @@
-"""Live-only signed-energy calibration and fixed-threshold evaluation for cue-JEPA."""
+"""Live-only signed-energy calibration and fixed-threshold evaluation for CUE-LQ."""
 
 import argparse
 import csv

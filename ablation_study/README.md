@@ -1,4 +1,4 @@
-# Chạy ablation cue-JEPA
+# Chạy ablation CUE-LQ
 
 Thiết kế, điều kiện so sánh và giới hạn: [PLAN.md](PLAN.md).
 Mỗi script mặc định chạy **50 epoch → calibration 722 live → test**, seed 42.
@@ -22,7 +22,7 @@ Python lấy từ môi trường đang kích hoạt; có thể đặt `PYTHON_BI
 
 | ID | Thí nghiệm | Lệnh train + test, seed 42 |
 |---|---|---|
-| A0 | Full cue-JEPA, train lại mốc đối chứng | `bash ablation_study/a0_full.sh` |
+| A0 | Full CUE-LQ, train lại mốc đối chứng | `bash ablation_study/a0_full.sh` |
 | A1 | Bỏ toàn bộ regularization | `bash ablation_study/a1_no_reg.sh` |
 | A2 | Bỏ decorrelation/covariance | `bash ablation_study/a2_no_cov.sh` |
 | A3 | Bỏ cue-margin | `bash ablation_study/a3_no_cue_margin.sh` |

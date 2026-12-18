@@ -1,14 +1,14 @@
-# SLIP
+# CUE-LQ: Energy-Based Cue Maps with Live-Quantile Thresholding for Open-World Face Anti-Spoofing
 
-Face anti-spoofing experiments with a CLIP baseline and DINOv3 JEPA variants.
+CUE-LQ face anti-spoofing experiments with a CLIP baseline for comparison.
 
 Repository: https://github.com/trantrongnb/SLIP
 
-The `dev` implementation uses DINOv3 Tiny + residual adapter, an EMA teacher,
+The CUE-LQ implementation on `main` uses DINOv3 Tiny + residual adapter, an EMA teacher,
 live/attack cue-conditioned prediction, non-contrastive regularization and signed
 relative patch energy with top-k pooling. Training uses labeled live and spoof
 frames; calibration uses held-out live only. It supports incremental cue addition
-and replay/distillation for domain adaptation. See [CUE_JEPA.md](CUE_JEPA.md) for
+and replay/distillation for domain adaptation. See [the CUE-LQ method documentation](CUE_JEPA.md) for
 the exact method, data protocol and `cue_jepa_train.py` / `cue_jepa_eval.py` commands.
 The completed 50-epoch run scored APCER 22.53%, BPCER 0.46%, ACER 11.49%,
 and AUC 96.94% on the fixed test. See [the base comparison](reports/comparison_base_cue_jepa_2026-11-29.docx).
@@ -44,7 +44,7 @@ and checksum are tracked with the source.
 ## Running on this NVIDIA MPS server
 
 Direct CUDA also works on this machine. When the shared MPS controller is not
-responding, the following configuration was used for the completed cue-JEPA run:
+responding, the following configuration was used for the completed CUE-LQ run:
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
@@ -59,7 +59,7 @@ python cue_jepa_train.py --device cuda --epochs 50 --batch-size 8 --workers 0 \
 
 The isolated directory must have no MPS control socket. This uses CUDA directly
 without restarting the shared service; invoke Python directly instead of the MPS
-launcher in this mode. See [CUE_JEPA.md](CUE_JEPA.md) for the full dev protocol.
+launcher in this mode. See [the CUE-LQ method documentation](CUE_JEPA.md) for the full CUE-LQ protocol.
 
 The server already runs NVIDIA MPS with its control socket in `/tmp/nvidia-mps`.
 Launch GPU commands through the helper so the client uses that pipe directory
@@ -138,7 +138,7 @@ Labels: **live = 0, spoof = 1**. The seed-42 manifests contain:
 | Test | 1,093 | 1,283 |
 
 The remaining 5,389 source-training spoof frames are not used by the one-class
-CLIP baseline. Cue-JEPA includes them via `splits/cue/train.csv`. Original
+CLIP baseline. CUE-LQ includes them via `splits/cue/train.csv`. Original
 images are left untouched.
 
 Frames named `real_zalo<ID>_<frame>` or `spoof_zalo<ID>_<frame>` stay in the same

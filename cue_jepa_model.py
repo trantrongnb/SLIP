@@ -1,4 +1,7 @@
-"""Cue-conditioned JEPA: EMA targets, normalized patch errors, signed energy.
+"""CUE-LQ: Energy-Based Cue Maps with Live-Quantile Thresholding
+for Open-World Face Anti-Spoofing.
+
+Cue-conditioned JEPA with EMA targets and normalized patch errors.
 
 Cues are supervised learned embeddings, not a pretrained language encoder.
 The residual adapter operates on patch features after the DINO transformer.

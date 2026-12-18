@@ -74,7 +74,7 @@ def export(output, report_date):
         style = doc.styles[name]
         style.font.name, style.font.size = 'Arial', Pt(size)
         style.font.color.rgb = RGBColor.from_string('183B56')
-    doc.core_properties.title = 'Báo cáo kết quả Base, Dev và Ablation cue-JEPA'
+    doc.core_properties.title = 'Báo cáo kết quả Base, Dev và Ablation CUE-LQ'
     doc.core_properties.author = 'TrongTV'
     doc.core_properties.subject = 'Kết quả đã đo trên dataset_15_12_2022, seed 42'
     doc.add_heading('BÁO CÁO KẾT QUẢ THỰC NGHIỆM', 0)
@@ -87,7 +87,7 @@ def export(output, report_date):
     doc.add_heading('1. So sánh Base và Dev', level=1)
     add_table(doc, headers, [
         ['Base CLIP'] + [percent(base['metrics'][key]) for key in METRICS],
-        ['Dev cue-JEPA đầy đủ (A0)'] + [percent(full[key]) for key in METRICS],
+        ['Dev CUE-LQ đầy đủ (A0)'] + [percent(full[key]) for key in METRICS],
     ], widths, highlight={(1, column) for column in range(1, 5)})
     difference = (base['metrics']['ACER'] - full['ACER']) * 100
     doc.add_paragraph(f'Dev tốt hơn trên cả 4 chỉ số; ACER giảm {difference:.2f} điểm phần trăm.'.replace(f'{difference:.2f}', f'{difference:.2f}'.replace('.', ',')))

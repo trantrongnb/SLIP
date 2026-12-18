@@ -1,4 +1,4 @@
-"""Patch position encodings and block masks for cue-JEPA."""
+"""Patch position encodings and block masks for CUE-LQ."""
 
 import math
 

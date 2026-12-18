@@ -1,4 +1,4 @@
-# Kế hoạch ablation cue-JEPA
+# Kế hoạch ablation CUE-LQ
 
 Ngày thiết kế: 2026-11-29. Nhánh: `dev`. Mốc code: `cb5a463`.
 Trạng thái: **thiết kế thí nghiệm; chưa chạy các ablation mới**.
@@ -6,7 +6,7 @@ Phương pháp và dữ liệu: [CUE_JEPA.md](../CUE_JEPA.md).
 
 ## 1. Mục tiêu và kết quả tham chiếu
 
-Xác định đóng góp của từng thành phần vào cue-JEPA đang giữ lại, dưới cùng
+Xác định đóng góp của từng thành phần vào CUE-LQ đang giữ lại, dưới cùng
 dữ liệu, ngân sách training và quy tắc calibration. Giả thuyết là regularization,
 cue-margin và energy separation giúp phân biệt live/attack; ablation dùng để
 kiểm chứng, không mặc định rằng mọi thành phần đều có ích.
@@ -14,7 +14,7 @@ kiểm chứng, không mặc định rằng mọi thành phần đều có ích.
 | Phương pháp đã đo | APCER ↓ | BPCER ↓ | ACER ↓ | AUC ↑ |
 |---|---:|---:|---:|---:|
 | Base CLIP | 42.87% | 10.25% | 26.56% | 78.91% |
-| A0: cue-JEPA đầy đủ, seed 42 | 22.53% | 0.46% | 11.49% | 96.94% |
+| A0: CUE-LQ đầy đủ, seed 42 | 22.53% | 0.46% | 11.49% | 96.94% |
 
 Nguồn: [CSV so sánh](../reports/comparison_base_cue_jepa_2026-11-29.csv).
 A0 dùng `checkpoints/dev_cue_jepa/last.pth`, epoch 50;
@@ -68,7 +68,7 @@ So từng hàng với A0, không coi các chênh lệch là các đóng góp c�
 
 | ID | Thí nghiệm | Tham số khác A0 | Câu hỏi |
 |---|---|---|---|
-| A0 | Full cue-JEPA | Không đổi | Mốc tham chiếu |
+| A0 | Full CUE-LQ | Không đổi | Mốc tham chiếu |
 | A1 | Không regularization | `--invariance-weight 0 --variance-weight 0 --covariance-weight 0` | Cả nhóm regularization có giúp không? |
 | A2 | Không decorrelation | `--covariance-weight 0` | Phạt covariance ngoài đường chéo có giúp ngoài invariance/variance không? |
 | A3 | Không cue-margin | `--cue-margin-weight 0` | Ràng buộc sai số cue đúng thấp hơn cue sai có giúp không? |
@@ -132,7 +132,7 @@ Không sửa tay checkpoint/calibration để vượt qua kiểm tra tính nhấ
 | Cue granularity | Live + một attack cue so với live + nhiều attack cue | Manifest mới và kiểm soát cùng phân bố sampling theo frame; không sửa manifest A0 |
 | Cue conditioning | Predictor có cue so với predictor không điều kiện | Predictor/objective riêng, định nghĩa score thích hợp; không đặt prompt token bằng 0 |
 | Supervision | So sánh matched live-only/live+spoof | Thiết kế lại loss/score hợp lệ cho live-only và cùng ngân sách; không chỉ xoá spoof khỏi CSV |
-| Backbone | CLIP và DINO trong cùng cue-JEPA protocol | Wrapper patch features, normalization, budget và trainable policy phù hợp; base cũ không đáp ứng điều kiện này |
+| Backbone | CLIP và DINO trong cùng CUE-LQ protocol | Wrapper patch features, normalization, budget và trainable policy phù hợp; base cũ không đáp ứng điều kiện này |
 
 Với nhiều attack cue, sampler hiện cân bằng từng subtype. Gộp cue làm đổi trọng
 số sampling; cần giữ cùng sampling theo frame để quy kết cho cue granularity.

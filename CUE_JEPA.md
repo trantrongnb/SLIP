@@ -1,4 +1,8 @@
-# Dev: cue-conditioned EMA JEPA
+# CUE-LQ: Energy-Based Cue Maps with Live-Quantile Thresholding for Open-World Face Anti-Spoofing
+
+**CUE-LQ** là tên phương pháp; mô hình dùng cue-conditioned EMA JEPA.
+Tên file `cue_jepa_*.py`, lớp `CueJEPA`, đường dẫn output và định dạng
+checkpoint/calibration được giữ để tương thích với các thí nghiệm đã chạy.
 
 Bản theo sơ đồ được triển khai trong `cue_jepa_*.py`. Đây là phương pháp **có
 giám sát bằng live và spoof**, với **calibration chỉ dùng live**. Lần chạy 50 epoch
@@ -212,18 +216,18 @@ cùng 2.376 ảnh với base CLIP:
 | Phương pháp | APCER ↓ | BPCER ↓ | ACER ↓ | AUC ↑ | TP / FN spoof | FP / TN live |
 |---|---:|---:|---:|---:|---:|---:|
 | Base CLIP | 42,87% | 10,25% | 26,56% | 78,91% | 733 / 550 | 112 / 981 |
-| Cue-JEPA | **22,53%** | **0,46%** | **11,49%** | **96,94%** | 994 / 289 | 5 / 1.088 |
+| CUE-LQ | **22,53%** | **0,46%** | **11,49%** | **96,94%** | 994 / 289 | 5 / 1.088 |
 
 Kết quả gốc ở `results/base_safe/test_metrics.json` và
 `results/dev_cue_jepa/test_metrics.json`; báo cáo so sánh ở
-`reports/comparison_base_cue_jepa_2026-11-29.docx`. Cue-JEPA dùng thêm spoof để
+`reports/comparison_base_cue_jepa_2026-11-29.docx`. CUE-LQ dùng thêm spoof để
 training và chọn ngưỡng theo phân vị live, nên kết quả tốt hơn của cả pipeline
 không chứng minh riêng từng thành phần kiến trúc đóng góp bao nhiêu. Cần ablation
 EMA/adapter, cue, regularization và replay nếu muốn phân tích nguyên nhân.
 
 ## Xác minh triển khai (2026-11-29)
 
-- Toàn bộ suite sau dọn dẹp: **42 tests passed**, bao gồm kiểm thử cue-JEPA. Có kiểm thử
+- Toàn bộ suite sau dọn dẹp: **42 tests passed**, bao gồm kiểm thử CUE-LQ. Có kiểm thử
   train → calibration → test, Phase B replay, đóng băng cue cũ, stop-gradient/EMA,
   dấu energy, ties ở phân vị và chống trùng split qua các phase.
 - GPU RTX 5090 với weight Tiny thật: lần chạy chính đã hoàn tất 50 epoch,

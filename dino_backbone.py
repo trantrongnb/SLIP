@@ -1,4 +1,4 @@
-"""Pinned DINOv3 backbone loading shared by the retained cue-JEPA method."""
+"""Pinned DINOv3 backbone loading shared by the CUE-LQ method."""
 
 import importlib
 import sys

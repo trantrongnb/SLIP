@@ -1,4 +1,4 @@
-# DINOv3 Tiny assets for cue-JEPA
+# DINOv3 Tiny assets for CUE-LQ
 
 The retained dev method uses the Lightly DINOv3 ViT-T/16 distillation v2
 checkpoint, distilled from DINOv3 ViT-L/16. The backbone has 5,492,160

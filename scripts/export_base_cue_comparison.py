@@ -1,4 +1,4 @@
-"""Export a source-checked CSV and DOCX comparison of base CLIP and cue-JEPA.
+"""Export a source-checked CSV and DOCX comparison of base CLIP and CUE-LQ.
 
 Requires python-docx. Reads existing artifacts only; never trains or tests models.
 """
@@ -56,14 +56,14 @@ def verified_data():
     cue_manifest = ROOT / 'splits/cue/test.csv'
     base_hash, cue_hash = file_digest(base_manifest), file_digest(cue_manifest)
     if not base_hash == cue_hash == base['test_manifest_sha256'] == cue['test_manifest_sha256']:
-        raise ValueError('Base and cue-JEPA must use the same fixed test manifest')
+        raise ValueError('Base and CUE-LQ must use the same fixed test manifest')
     counts = read_counts(base_manifest)
     if counts != read_counts(cue_manifest):
         raise ValueError('Test class counts differ')
     if len(base_history) != 50 or base_history[-1]['epoch'] != 50:
         raise ValueError('Base training is not recorded through epoch 50')
     if len(cue_history) != 50 or cue_history[-1]['epoch'] != 50 or not cue.get('completed_schedule'):
-        raise ValueError('Cue-JEPA training is not recorded through epoch 50')
+        raise ValueError('CUE-LQ training is not recorded through epoch 50')
     best_epochs = [item['epoch'] for item in base_history if item.get('updated_best')]
     if not best_epochs:
         raise ValueError('Base selected checkpoint epoch is missing')
@@ -72,15 +72,15 @@ def verified_data():
     if base['checkpoint_sha256'] != file_digest(base['checkpoint']):
         raise ValueError('Base checkpoint changed since its test')
     if cue['checkpoint_sha256'] != calibration['checkpoint_sha256'] or cue['checkpoint_sha256'] != file_digest(calibration['checkpoint']):
-        raise ValueError('Cue-JEPA checkpoint changed since its test')
+        raise ValueError('CUE-LQ checkpoint changed since its test')
     if cue['calibration_sha256'] != file_digest(ROOT / 'results/dev_cue_jepa/calibration.json'):
-        raise ValueError('Cue-JEPA calibration changed since its test')
+        raise ValueError('CUE-LQ calibration changed since its test')
     if calibration['protocol_sha256']['test'] != cue_hash or not calibration['completed_schedule']:
-        raise ValueError('Cue-JEPA calibration provenance differs')
+        raise ValueError('CUE-LQ calibration provenance differs')
     if cue_run['training']['planned_epochs'] != 50 or base_run['args']['epochs'] != 50:
         raise ValueError('Unexpected planned training schedule')
 
-    for name, report in [('base', base), ('cue-JEPA', cue)]:
+    for name, report in [('base', base), ('CUE-LQ', cue)]:
         m = report['metrics']
         if m['TN'] + m['FP'] != counts[0] or m['TP'] + m['FN'] != counts[1]:
             raise ValueError(f'{name}: confusion counts differ from test manifest')
@@ -95,9 +95,9 @@ def verified_data():
         raise ValueError('Base training counts changed')
     if cue_train[0] != cue_run['training']['cue_counts']['live'] or cue_train[1] != sum(
             count for name, count in cue_run['training']['cue_counts'].items() if name != 'live'):
-        raise ValueError('Cue-JEPA training counts changed')
+        raise ValueError('CUE-LQ training counts changed')
     if read_counts(ROOT / 'splits/cue/calibration_live.csv')[0] != calibration['calibration_samples']:
-        raise ValueError('Cue-JEPA live calibration count changed')
+        raise ValueError('CUE-LQ live calibration count changed')
     return dict(base=base, cue=cue, base_run=base_run, cue_run=cue_run,
                 calibration=calibration, base_best_epoch=best_epochs[-1],
                 test_counts=counts, base_train=base_train, cue_train=cue_train,
@@ -108,7 +108,7 @@ def rows(data):
     mapping = [
         ('base_safe', 'Base CLIP', data['base'], data['base_train'], data['base_best_epoch'],
          'Youden trên validation live + spoof', 'best.pth'),
-        ('dev_cue_jepa', 'Dev cue-JEPA', data['cue'], data['cue_train'], 50,
+        ('dev_cue_jepa', 'Dev CUE-LQ', data['cue'], data['cue_train'], 50,
          'Phân vị 99% từ 722 live calibration', 'last.pth'),
     ]
     output = []
@@ -213,18 +213,18 @@ def export_docx(path, report_rows, data, report_date):
     field = OxmlElement('w:fldSimple')
     field.set(qn('w:instr'), 'PAGE')
     footer._p.append(field)
-    doc.core_properties.title = 'So sánh base CLIP và dev cue-JEPA'
+    doc.core_properties.title = 'So sánh base CLIP và dev CUE-LQ'
     doc.core_properties.subject = 'Kết quả test face anti-spoofing trên dataset_15_12_2022'
     doc.core_properties.author = 'TrongTV'
 
-    doc.add_heading('SO SÁNH BASE CLIP VÀ DEV CUE-JEPA', 0)
+    doc.add_heading('SO SÁNH BASE CLIP VÀ DEV CUE-LQ', 0)
     doc.add_paragraph('Cập nhật: ' + report_date.strftime('%d/%m/%Y') +
                       '  •  Dataset: dataset_15_12_2022  •  Cùng tập test: 1.093 live + 1.283 spoof')
     doc.add_heading('Kết quả test', 1)
     base, cue, delta = report_rows
     def percent(row, name):
         return f'{row[name]:.2f}%'
-    add_table(doc, ['Chỉ số', 'Base CLIP', 'Dev cue-JEPA', 'Chênh lệch'], [
+    add_table(doc, ['Chỉ số', 'Base CLIP', 'Dev CUE-LQ', 'Chênh lệch'], [
         [label, percent(base, name), percent(cue, name), f'{delta[name]:+.2f} điểm %']
         for label, name in [('APCER ↓', 'APCER_pct'), ('BPCER ↓', 'BPCER_pct'),
                             ('ACER ↓', 'ACER_pct'), ('AUC ↑', 'AUC_pct')]
@@ -232,7 +232,7 @@ def export_docx(path, report_rows, data, report_date):
     doc.add_paragraph('APCER: spoof bị nhận nhầm là live. BPCER: live bị báo nhầm là spoof. '
                       'ACER là trung bình hai tỷ lệ lỗi; AUC phản ánh khả năng xếp hạng trên mọi ngưỡng.')
     doc.add_heading('Số ảnh dự đoán đúng và sai', 1)
-    add_table(doc, ['Loại kết quả', 'Base CLIP', 'Dev cue-JEPA', 'Chênh lệch'], [
+    add_table(doc, ['Loại kết quả', 'Base CLIP', 'Dev CUE-LQ', 'Chênh lệch'], [
         [label, base[key], cue[key], f'{delta[key]:+d}'] for label, key in [
             ('Spoof phát hiện đúng (TP)', 'TP_spoof_dung'),
             ('Spoof bỏ sót (FN)', 'FN_spoof_bo_sot'),
@@ -240,7 +240,7 @@ def export_docx(path, report_rows, data, report_date):
             ('Live nhận đúng (TN)', 'TN_live_dung')]], [7.2, 3.0, 3.0, 3.2])
     doc.add_paragraph('Dev phát hiện thêm 261 spoof và giảm 107 live báo nhầm so với base trên cùng 2.376 ảnh test.')
     doc.add_heading('Điều kiện thí nghiệm', 1)
-    add_table(doc, ['Nội dung', 'Base CLIP', 'Dev cue-JEPA'], [
+    add_table(doc, ['Nội dung', 'Base CLIP', 'Dev CUE-LQ'], [
         ['Backbone', 'CLIP ViT-B/32; fine-tune', 'Lightly DINOv3 ViT-T/16; frozen'],
         ['Training', '5.388 live; 0 spoof', '5.388 live; 5.389 spoof'],
         ['Checkpoint test', 'best.pth; epoch 23/50', 'last.pth; epoch 50/50'],
@@ -253,7 +253,7 @@ def export_docx(path, report_rows, data, report_date):
     doc.add_heading('Nhận xét và giới hạn', 1)
     doc.add_paragraph('Trên tập test này, dev giảm ACER 15,07 điểm phần trăm và tăng AUC 18,03 điểm phần trăm. '
                       'APCER còn 22,53%, tức vẫn bỏ sót 289/1.283 ảnh spoof. Kết quả hỗ trợ việc dùng toàn bộ '
-                      'quy trình cue-JEPA, nhưng chưa tách được đóng góp của kiến trúc vì dev dùng thêm spoof khi training '
+                      'quy trình CUE-LQ, nhưng chưa tách được đóng góp của kiến trúc vì dev dùng thêm spoof khi training '
                       'và quy tắc chọn ngưỡng khác base.')
     doc.add_paragraph('Cue print/replay được gán từ metadata phụ theo tên file; chưa kiểm chứng thủ công từng ảnh. '
                       'Tập test này đã được xem trong quá trình phát triển, nên cần xác nhận trên một tập độc lập '

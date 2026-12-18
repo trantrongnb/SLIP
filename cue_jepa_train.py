@@ -1,4 +1,4 @@
-"""Train supervised cue-JEPA, or adapt with replay while locking old prompts."""
+"""Train supervised CUE-LQ, or adapt with replay while locking old prompts."""
 
 import argparse
 import math
@@ -29,7 +29,7 @@ def step(model, batch, optimizer, device, generator, loss_config, ema=.996, reg_
     optimizer.zero_grad(set_to_none=True)
     loss, terms = training_loss(model, views, mask, cue_ids, loss_config, reg_scale, reference)
     if not torch.isfinite(loss):
-        raise FloatingPointError('Non-finite cue-JEPA loss')
+        raise FloatingPointError('Non-finite CUE-LQ loss')
     loss.backward()
     norm = torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1., error_if_nonfinite=True)
     optimizer.step()
@@ -60,7 +60,7 @@ def parser():
     p.add_argument('--cues', type=Path)
     p.add_argument('--calibration-manifest', type=Path, help='Optional held-out live calibration for a new domain')
     p.add_argument('--output-dir', type=Path, default=REPO_ROOT / 'checkpoints' / 'dev_cue_jepa')
-    p.add_argument('--init-checkpoint', type=Path, help='Phase B: initialize from a completed cue-JEPA run')
+    p.add_argument('--init-checkpoint', type=Path, help='Phase B: initialize from a completed CUE-LQ run')
     p.add_argument('--adaptation', choices=['prompt-only', 'replay'], default='replay')
     p.add_argument('--replay-manifest', type=Path, help='Phase B replay: subset of historical training, covering every old cue')
     p.add_argument('--backbone-source', type=Path, default=DEFAULT_DINO_DIR / 'source')
